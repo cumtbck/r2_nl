@@ -1,0 +1,128 @@
+distibution_train:
+  backend: 'nccl' #  choices=['nccl', 'gloo', 'mpi', 'torch']
+  init_method: 'env://'
+  workers: 8
+
+dataset:
+  dataset: covid
+  nclass: 4
+  size: 112
+  data_dir: '..'
+  load_memory: true
+  batch_real: 1024
+  nch: 1
+
+network:
+  net_type: convnet
+  norm_type: instance
+  depth: 3
+  width: 1.0
+  eval_arch: "ConvNet,ResNet18"
+
+train:
+  evaluation_epochs: 2500
+  epoch_print_freq: 10
+  epoch_eval_interval: 100
+  pertrain_epochs: 120
+  batch_size: 64
+  lr: 0.01
+  adamw_lr: 0.001    
+  eval_optimizer: adamw
+  momentum: 0.9
+  weight_decay: 1e-4
+  seed: 0
+  model_num: 20
+  sampler_seed: 10
+  # Confusion matrix saving control
+  save_repeat_confusion_matrix: false  # Don't save confusion matrix for each repeat
+  save_best_confusion_matrix: false     # Only save confusion matrix for global best model
+  calculate_macro_metrics: false       # Calculate macro metrics (F1, Precision, Recall, Specificity)
+                                      # Set to false to only calculate accuracy for faster evaluation
+  # Soft label training configuration (Knowledge Distillation)
+  softlabel: true                     # Enable soft label training with teacher model
+  temperature: 3.0                     # Temperature for soft label distillation (higher = softer)
+  soft_hard_hybrid: true               # Enable hybrid training (smooth transition)
+  soft_hard_mix_weight: 0.3            # Final weight for soft loss after decay (0.0-1.0)
+  soft_hard_transition_mode: 'cosine'  # Transition mode: 'linear', 'cosine', or 'constant'
+  
+  
+  # Teacher model architecture configuration (for knowledge distillation)
+  # If not specified, uses the same architecture as the student model
+  teacher_net_type: convnet               # Teacher network type (e.g., 'resnet', 'convnet', 'densenet'). null = same as net_type
+  teacher_depth: 3                    # Teacher network depth. null = same as depth
+  teacher_width: 1.0                  # Teacher network width. null = same as width  
+  teacher_norm_type: instance             # Teacher normalization type. null = same as norm_type
+  teacher_selection_mode: 'random'   
+  
+  # 训练损失函数配置
+  loss_function: 'crossentropy'  
+  # 启用加权采样 (默认: false)
+  weighted_sampling: true
+  # 权重计算方法 (默认: 'balanced')
+  # 可选值:
+  #   - 'balanced': 平衡权重，根据类别频率自动平衡
+  #   - 'effective_num': 有效样本数权重，处理长尾分布
+  #   - 'inverse_freq': 逆频率权重，简单的频率倒数
+  weight_method: 'balanced'
+
+augmentation:
+  mixup: cut
+  beta: 1.0
+  mix_p: 0.5
+  rrc: True
+  dsa: True
+  dsa_strategy: "crop_cutout_flip_scale_rotate"
+  aug_type: 'crop_cutout_flip'
+
+optimization:
+  optimizer: sgd
+  lr_scale_adam: 0.1
+  lr_img: 0.5 
+  mom_img: 0.9
+  lr_sampling_net: 1e-3
+
+save_path:
+  save_dir: "../results/condense"
+  pretrain_dir: '../0base/pretrained_models-cov3re'
+
+condense:
+  ipc: 10
+  num_premodel: 20
+  niter: 12000
+  iter_calib: 1 
+  calib_weight: 3
+  sampling_net: True
+  num_freqs: 4096
+  factor: 4
+  decode_type: 'single' # choices=['single', 'multi', 'bound']
+  teacher_model_epoch: 40
+
+  # Matching Loss Configuration
+  # dis_metrics can be a single string ("NCFM", "M3D", "Wasserstein") 
+  # or a list for combined losses (e.g., ["NCFM", "M3D"])
+  dis_metrics: ["NCFM"]
+  loss_weights: [1.0]
+  
+  
+  # NCFM Loss Parameters
+  alpha_for_loss: 0.5  # Weight for amplitude in CF loss
+  beta_for_loss: 0.5   # Weight for phase in CF loss
+  
+  # M3D Loss Parameters (effective when dis_metrics contains "M3D")
+  m3d_kernel_type: 'gaussian'  # Options: gaussian, linear, polinominal, laplace
+  m3d_n_kernels: 5             # Number of RBF kernels
+  m3d_mul_factor: 2.0          # RBF bandwidth multiplier
+  m3d_bandwidth: null          # RBF bandwidth (null = auto-compute)
+  m3d_poly_degree: 2           # Polynomial kernel degree
+  m3d_poly_constant: 1.0       # Polynomial kernel constant term
+  m3d_auto_scale: true         # Automatically scale M3D loss based on kernel type
+  m3d_loss_scale: 50.0          # Manual scale factor (used when m3d_auto_scale=false)
+  m3d_normalize_features: true # Whether to normalize features before M3D computation
+  
+  # Hyperbolic Loss Parameters (effective when dis_metrics contains "Hyperbolic")
+  hyp_curvature: 2.4
+  hyp_scale: 100.0
+  hyp_normalize_features: false
+    
+  # Logging Configuration
+  log_loss_breakdown: true     # Print detailed breakdown of multi-loss components
